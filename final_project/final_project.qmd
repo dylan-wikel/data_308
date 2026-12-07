@@ -12,6 +12,8 @@ knitr:
 
 ```{r}
 library(tidyverse)
+library(survey)
+library(mitools)
 ```
 
 ```{r}
@@ -67,5 +69,85 @@ literacy_clean <- literacy_small |>
     )
   ) |>
   drop_na(read_books, age_group, education, work_reading)
+```
+
+```{r}
+glimpse(literacy_clean)
+count(literacy_clean, age_group)
+```
+
+## Descriptives
+
+```{r}
+#| label: describe-sample
+
+# Weighted percentage of adults at each book-reading level
+literacy_clean |>
+  count(read_books, wt = SPFWT0) |>
+  mutate(pct = n / sum(n) * 100)
+
+# Weighted mean literacy by age group and book reading
+literacy_clean |>
+  mutate(literacy = rowMeans(pick(num_range("PVLIT", 1:10)))) |>
+  group_by(age_group, read_books) |>
+  summarize(
+    mean_literacy = weighted.mean(literacy, SPFWT0),
+    .groups = "drop"
+  ) |>
+  pivot_wider(names_from = read_books, values_from = mean_literacy)
+```
+
+## Literacy by reading plot
+
+```{r}
+#| label: fig-literacy-by-reading
+#| fig-cap: "Mean literacy score by book-reading frequency and age group"
+
+reading_labels <- c("Never", "Less than\nmonthly", "Monthly", "Weekly", "Daily")
+
+literacy_clean |>
+  mutate(literacy = rowMeans(pick(num_range("PVLIT", 1:10)))) |>
+  group_by(age_group, read_books) |>
+  summarize(
+    mean_literacy = weighted.mean(literacy, SPFWT0),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = read_books, y = mean_literacy, color = age_group)) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = 1:5, labels = reading_labels) +
+  scale_color_viridis_d(end = 0.85) +
+  labs(
+    x = "How often they read books",
+    y = "Mean literacy score",
+    color = "Age group"
+  ) +
+  theme_minimal()
+```
+
+## Distribution of Literacy Scores
+
+```{r}
+#| label: fig-literacy-distribution
+#| fig-cap: "Distribution of literacy scores (plausible value 1, weighted)"
+
+literacy_clean |>
+  ggplot(aes(x = PVLIT1, weight = SPFWT0)) +
+  geom_histogram(
+    aes(y = after_stat(count / sum(count) * 100)),
+    binwidth = 10,
+    fill = viridisLite::viridis(1, begin = 0.5),
+    color = "white"
+  ) +
+  labs(
+    x = "Literacy score",
+    y = "Percent of employed adults"
+  ) +
+  theme_minimal()
+```
+
+
+```{r}
+
 ```
 

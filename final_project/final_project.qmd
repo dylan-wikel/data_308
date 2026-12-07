@@ -20,3 +20,52 @@ literacy_data <- read.csv("prgusap2.csv", sep = ";")
 head(literacy_data)
 ```
 
+```{r}
+#| label: select-columns
+
+literacy_small <- literacy_data |>
+  select(
+    read_books = G2_Q01d,
+    age_group = AGEG10LFS,
+    education = EDCAT6_TC1,
+    work_reading = READWORKC2_T1,
+    num_range("PVLIT", 1:10),
+    num_range("SPFWT", 0:80)
+  )
+```
+
+```{r}
+glimpse(literacy_small)
+```
+
+```{r}
+#| label: clean-data
+
+literacy_clean <- literacy_small |>
+  filter(work_reading != ".v") |>
+  mutate(
+    across(
+      where(is.character),
+      \(x) as.numeric(if_else(str_starts(x, fixed(".")), NA_character_, x))
+    ),
+    age_group = factor(
+      age_group,
+      levels = 1:5,
+      labels = c("16-24", "25-34", "35-44", "45-54", "55-65")
+    ),
+    education = factor(
+      education,
+      levels = 1:6,
+      labels = c(
+        "Lower secondary or less",
+        "Upper secondary",
+        "Post-secondary non-tertiary",
+        "Tertiary professional",
+        "Bachelor",
+        "Master/research"
+      )
+    )
+  ) |>
+  drop_na(read_books, age_group, education, work_reading)
+```
+

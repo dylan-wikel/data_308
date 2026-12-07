@@ -1,0 +1,13 @@
+---
+title: "DATA 308: Final Project"
+subtitle: "Literacy in America"
+author: "Dylan Wikel"
+format: pdf
+knitr:
+  opts_chunk:
+    message: false
+    warning: false
+    echo: true
+---
+
+

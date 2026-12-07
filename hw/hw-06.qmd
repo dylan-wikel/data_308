@@ -63,14 +63,6 @@ donner_data <-
          )
 ```
 
-```{r}
-donner_data <- donner_data |>
-  filter(family == "Other" | family == "Breen")
-
-glimpse(donner_data)
-```
-
-
 ## Question 2
 
 Let's examine the relationship between our predictors and the response variable. We are doing this because we are learning logistic regression, so I want us to be able to look at our results and compare them to the data. We can then assess if our results make sense based on the trends we saw.

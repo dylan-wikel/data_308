@@ -1,0 +1,221 @@
+---
+title: "Data 308: Homework 7"
+subtitle: "Poisson regression"
+author: "Morgan Bohman"
+format: 
+  pdf:
+    embed-resources: true
+    toc: true
+    toc-depth: 4
+execute:
+  message: false
+  warning: false
+---
+
+[Data example from](https://bookdown.org/roback/bookdown-BeyondMLR/ch-poissonreg.html#case-study-campus-crime)
+
+```{r}
+library(tidyverse)
+library(broom)
+```
+
+# Part A: Basic Poisson Regression
+
+## Question 1
+
+In this homework we will investigate violent crimes on college campuses. 
+Each row of `c_data.csv` contains crime information from a post secondary institution, either a college or university. 
+The variables include:
+
+- `Enrollment` = enrollment at the school
+- `type` = college (C) or university (U)
+- `nv` = the number of violent crimes for that institution for the given year
+- `nvrate` = number of violent crimes per 1000 students
+- `enroll1000` = enrollment at the school, in thousands
+- `region` = region of the country (C = Central, MW = Midwest, NE = Northeast, SE = Southeast, SW = Southwest, and W = West)
+
+## Question 1
+
+Read in the data using `crime <- read_csv("c_data.csv")`. Make sure your data is save in the same location as your homework file.
+```{r}
+crime <- read_csv("c_data.csv")
+```
+
+
+## Question 2
+
+We are interested primarily in differences in violent crime between institutional types controlling for difference in regions. 
+
+Change `eval: false` to `eval: true` to run the code chunk below, to plot our response variable by institutional types and regions.
+
+```{r}
+#| eval: true
+ggplot(crime, aes(x = region, y = nv, fill = type)) +
+  geom_boxplot() +
+  labs(y = "Annual number of violent crimes")
+```
+
+
+## Question 3
+
+Fit a **poisson** model regressing the expected annual number of violent crimes on region and institutional type.
+
+### Response
+```{r}
+crime_model <- glm(
+  nv ~ region + type,
+  data = crime,
+  family = "poisson")
+
+tidy(crime_model)
+```
+
+
+
+## Question 4 
+
+Write out your fitted model.
+
+
+### Response
+$log(\widehat{Annual\ Number\ of Violent\ Crimes_i}) = 0.335 + 0.489 * I(Region_i = Midwest) + 0.524  * I(Region_i = Northeast) + 0.871  * I(Region_i = Southeast) + 0.245  *  I(Region_i = Southwest) + 0.735 * I(Region_i = West) + 1.241 * I(Institution\ Type_i = University)$
+
+The reference levels for this model are the central region and college school type.
+
+
+## Question 5
+
+Test if there is an association between institution type and the expected number of violent crimes committed annually, controlling for region, at a 0.05 significance level.
+
+### Response
+
+```{r}
+reduced_crime_model <- glm(
+  nv ~ region,
+  data = crime,
+  family = "poisson")
+
+anova(reduced_crime_model, crime_model, test = "LRT")
+  
+```
+
+
+$H_0: \beta_j = 0$
+$H_0: \beta_j \ne 0$
+At the significance level of $\alpha = 0.05$, $p-value < 2.2*10^{-16} < \alpha$, we reject the null hypothesis of no association between annual number of violent crimes and institution type, when controlling for region. 
+We found strong evidence ($p-value < 2.2*10^{-16}$, df = 1) of an association between expected number of violent crimes committed annually and type of institution, university versus college. 
+
+# Part B: Crime rate per student
+
+Wait a minute—our original model does not account for differences in campus size! 
+If two campuses have the same crime rate per student, a campus with 30,000 students would have three times the expected annual number of crimes as a campus with 10,000 students.
+
+We would like to compare campuses while accounting for these differences in enrollment.
+
+## Question 6
+
+Suppose Campus A has 10,000 students and recorded 20 violent crimes last year. 
+Campus B has 30,000 students and recorded 60 violent crimes.
+
+Calculate the annual number of violent crimes per 1,000 students for each campus. 
+How does comparing these crime counts differ from comparing these rates?
+
+### Response
+```{r}
+20/ 10 
+60/ 30 
+```
+While the rate of the larger school sounds larger at first, when adjusted for students count these schools have the same annual number of violent crimes per 1,000 students. (2 annual violent crimes per 1,000 students.)
+
+
+# Part C: Introducing an offset
+
+We want to modify our original model: add log enrollment as an offset. 
+The response variable remains the number of crimes, but the model will now allows us to investigate how the crime rate per student is associated with region and institution type.
+
+An offset differs from an ordinary predictor because its coefficient is fixed at 1, rather than estimated. This assumes that, holding region and institution type constant, doubling enrollment doubles the expected crime count.
+
+
+## Question 7
+
+Fit a **poisson** model regressing the annual number of violent crimes on region and institutional type, with an offset for enrollment count. To do this, add `offset(log(enrollment))` to the right-hand side of your model formula.
+
+### Response
+
+```{r}
+crime_model_enrollment <- glm(
+  nv ~ region + type + offset(log(Enrollment)),
+  data = crime,
+  family = "poisson")
+
+tidy(crime_model_enrollment)
+```
+
+
+## Question 8
+
+Write out your fitted model.
+
+
+### Response
+
+$log(\widehat{Annual\ Number\ of Violent\ Crimes_i}) = log(enrollment) -8.509 + 0.099 * I(Region_i = Midwest) + 0.781  * I(Region_i = Northeast) + 0.877 * I(Region_i = Southeast) + 0.503 *  I(Region_i = Southwest) + 0.273 * I(Region_i = West) + 0.340 * I(Institution\ Type_i = University)$
+
+
+## Question 9
+
+Test if there is an association between institution type and the expected number of violent crimes committed annually per student, controlling for region, at a 0.05 significance level.
+
+### Response
+```{r}
+reduced_crime_model_enrollment <- glm(
+  nv ~ region + offset(log(Enrollment)),
+  data = crime,
+  family = "poisson")
+
+anova(reduced_crime_model_enrollment, crime_model_enrollment, test = "LRT")
+```
+
+
+$H_0: \beta_j = 0$
+$H_0: \beta_j \ne 0$
+At the significance level of $\alpha = 0.05$, $p-value = 0.0076 < \alpha$, we reject the null hypothesis of no association between annual number of violent crimes and institution type, when controlling for region and enrollment. 
+We found evidence ($p-value = 0.0076$, df = 1) of an association between expected number of violent crimes committed annually and type of university (university versus college), when controlling for region and number of students enrolled.
+
+# Part D: Model proposals
+
+Alzheimer's disease is a progressive and neurodegenerative disorder that affects memory, thinking, and behavior. 
+It is the most common form of dementia. 
+Research has shown that individuals with a family history of Alzheimer's are at higher risk of developing Alzheimer's.
+
+I want you to propose a study to investigate: to what extent does an individual's family history of Alzheimer's relate to increased chance of developing Alzheimer's?
+
+- Identify the response and explanatory variables, identifying their types.
+- Identify why confounding variables need to be considered.
+- Describe potential confounding variables, including how they are possibly related to both the response and explanatory variables.
+- Propose a model for the relationship between these variables, controlling for confounding.
+- State the assumptions for your proposed model.
+- Identify how your model would be used to address the research question (e.g., hypothesis test, confidence interval, predictive performance evaluation.
+
+*This question is meant to be preparation for proposing your final project!*
+
+## Response
+
+The response variable would developing Alzheimer's - yes/ no, categorical binary. 
+Explanatory variables could include the number of immediate family members who have developed Alzheimer's and the number of extended family members who have developed Alzheimer's. These could both be numeric (discrete) counts. 
+
+I think family size should be a confounding variable that would need to be taken into account. Counts for immediate and extended family could be collected as two additional numeric, discrete variables. 
+
+
+A logistic model would fit for our categorical response. 
+I would want to use counts for both immediate and extended family members who have Alzheimer's  and control for family size similar to how we did the offset for school size in this assignment.
+
+The conditions/ assumptions are
+(1) Binary response variable - this one is met.  
+(2) Logistic relationship between Y and Xβ’s  
+(3) Independent observations  
+(4) Low multicolinearity between X variables  
+(5) Large enough sample size  
+(6) No strong outliers or influential points  
+
+We would conduct a hypothesis test, with the null being that there is no relationship between either $\beta$ - the number of affected family members (immediate and extended) and the odds of developing Alzheimer's while controlling for family size, and use a likelihood ratio test to find the p-value. We could also create a confidence interval and see how close it is to 0. 

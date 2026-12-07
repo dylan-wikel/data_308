@@ -10,4 +10,13 @@ knitr:
     echo: true
 ---
 
+```{r}
+library(tidyverse)
+```
+
+```{r}
+literacy_data <- read.csv("prgusap2.csv", sep = ";")
+
+head(literacy_data)
+```
 
